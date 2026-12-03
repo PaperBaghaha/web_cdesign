@@ -3,25 +3,64 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="robots" content="noindex" />
+    <!-- Keep the editor out of Google and out of the site's own search index. -->
+    <meta name="robots" content="noindex, nofollow" />
     <title>Content Manager · Convergence Design Lab</title>
-    <!-- Netlify Identity: handles the professor's email/password login -->
-    <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <style>
+      /* Shown only until Decap takes over the page, and again if it never does. */
+      .boot {
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        max-width: 34rem;
+        margin: 15vh auto 0;
+        padding: 0 1.5rem;
+        color: #1f2933;
+        line-height: 1.6;
+      }
+      .boot h1 {
+        font-size: 1.25rem;
+        margin: 0 0 0.5rem;
+      }
+      .boot p {
+        margin: 0 0 0.75rem;
+        color: #52606d;
+      }
+      .boot code {
+        background: #f0f2f5;
+        padding: 0.1rem 0.35rem;
+        border-radius: 3px;
+        font-size: 0.9em;
+      }
+    </style>
   </head>
   <body>
-    <!-- Decap CMS: the visual editor that reads config.yml next to this file -->
-    <script src="https://unpkg.com/decap-cms@^3.8.4/dist/decap-cms.js"></script>
+    <div class="boot" id="boot">
+      <h1>Opening the content manager…</h1>
+      <p>If this message stays on screen, the editor could not start.</p>
+      <p>
+        To edit on this computer, run <code>yarn dlx decap-server</code> in one terminal and
+        <code>yarn dev</code> in another, then reload this page.
+      </p>
+    </div>
+
+    <!--
+      Decap CMS. It reads config.yml sitting next to this file, then replaces the
+      page with the editor.
+
+      There is deliberately no Netlify Identity script here. Netlify Identity only
+      works for sites hosted on Netlify, and this site is hosted on GitHub Pages —
+      loading it would show a login box that could never succeed.
+    -->
+    <script src="https://unpkg.com/decap-cms@^3.19.0/dist/decap-cms.js"></script>
     <script>
-      // After an email invite/password-recovery, send the user into the editor.
-      if (window.netlifyIdentity) {
-        window.netlifyIdentity.on('init', (user) => {
-          if (!user) {
-            window.netlifyIdentity.on('login', () => {
-              document.location.href = '/admin/';
-            });
-          }
-        });
-      }
+      // Decap renders into its own root element; once it has, drop the fallback.
+      window.addEventListener('load', function () {
+        setTimeout(function () {
+          var boot = document.getElementById('boot');
+          if (boot && document.querySelector('#nc-root, [class*="CMS"]')) boot.remove();
+        }, 1500);
+      });
     </script>
   </body>
 </html>

@@ -1,42 +1,66 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# Visual admin (Decap CMS) configuration for Convergence Design Lab.
+# Visual admin (Decap CMS) for the Convergence Design Lab site.
 #
-# This lets a non-technical editor add News items through a web form at /admin/.
-# When they click "Publish", the CMS commits a new markdown file to the repo and
-# the site rebuilds automatically — the news item then appears at /news/.
+# Opens at /admin/ and lets a non-technical editor change the site through web
+# forms. Clicking "Publish" commits the change to GitHub; the site then rebuilds
+# and redeploys itself. There is no database — the repo IS the database.
 #
-# Login is handled by Netlify Identity (email + password), so no GitHub account
-# is needed. See the setup checklist in the chat / README for the one-time steps
-# the site owner must do to switch this on.
+# ── One rule if you edit this file ───────────────────────────────────────────
+# EVERY field that exists in a content file must be listed in that collection's
+# `fields`, even ones an editor should never touch. Decap rewrites the whole
+# file on save and drops any frontmatter key it wasn't told about. Use
+# `widget: hidden` to keep a value present but out of the form.
 # ─────────────────────────────────────────────────────────────────────────────
 
 backend:
-  name: git-gateway
+  name: github
+  repo: PaperBaghaha/web_cdesign
   branch: main
+  # Signing in with GitHub needs an OAuth helper, because GitHub has no
+  # secret-free browser login. Set `base_url` (and `auth_endpoint`) to that
+  # helper once it exists. Until then, use the local editor described below.
+  # base_url: https://<your-oauth-helper>
 
-# Where uploaded photos are stored in the repo, and the path written into posts.
-# The News pages resolve this absolute path correctly (see src/pages/news.astro).
-media_folder: public/assets/img/news
-public_folder: /assets/img/news
+# Lets the CMS run with no login at all against the files on this laptop:
+#   Terminal 1:  yarn dlx decap-server
+#   Terminal 2:  yarn dev
+#   Browser:     http://localhost:4321/admin/
+# Ignored in production, so it is safe to leave switched on.
+local_backend: true
 
-# Show a live preview link inside the editor.
-site_url: https://convergence-design-lab.example
+# Publish straight to the site. The alternative, `editorial_workflow`, parks
+# every change in a pull request that somebody then has to merge on GitHub —
+# an extra technical step for a non-technical editor.
+publish_mode: simple
 
-# Friendly labels.
+# Default upload location. Individual collections override this so that photos
+# land in the right folder; see each collection's own `media_folder`.
+media_folder: public/assets/img
+public_folder: /assets/img
+
+# Powers the "View live" links inside the editor.
+site_url: https://paperbaghaha.github.io/web_cdesign
+display_url: https://paperbaghaha.github.io/web_cdesign
+
 locale: en
 
 collections:
+  # ───────────────────────────────────────────────────────────────────────────
+  # News — the part of the site that changes most often.
+  # ───────────────────────────────────────────────────────────────────────────
   - name: news
     label: 'News'
     label_singular: 'News item'
-    description: 'Announcements, awards, and lab updates shown on the /news/ page.'
+    description: 'Announcements, awards, and lab updates shown on the News page.'
     folder: src/content/announcements
     create: true
-    # Filename becomes 2026-07-25-headline.md — matches the site convention.
     slug: '{{year}}-{{month}}-{{day}}-{{title}}'
     extension: md
     format: frontmatter
     sortable_fields: ['date', 'title']
+    # Relative to the file being edited (src/content/announcements/…).
+    media_folder: '../../../public/assets/img/news'
+    public_folder: '/assets/img/news'
     fields:
       - label: 'Date'
         name: 'date'
@@ -51,7 +75,7 @@ collections:
         widget: 'string'
         hint: 'The bold title of the news item.'
 
-      - label: 'Photo (optional)'
+      - label: 'Photo'
         name: 'image'
         widget: 'image'
         required: false
@@ -59,35 +83,351 @@ collections:
         media_library:
           config:
             max_file_size: 5242880 # 5 MB
-        hint: 'Upload a picture for this news item. Leave empty for text only.'
+        hint: 'Optional. Leave empty for a text-only item.'
 
-      - label: 'Photo description (optional)'
+      - label: 'Photo description'
         name: 'alt'
         widget: 'string'
         required: false
-        hint: 'A short description of the photo, for accessibility.'
+        hint: 'Optional. Describes the photo for blind readers and search engines.'
 
-      - label: 'Short summary (optional)'
+      - label: 'Short summary'
         name: 'excerpt'
         widget: 'text'
         required: false
-        hint: 'One line shown under the headline on the news list.'
+        hint: 'Optional. One line shown under the headline on the news list.'
 
-      - label: 'Source link (optional)'
+      - label: 'Source link'
         name: 'source'
         widget: 'string'
         required: false
         pattern: ['^https?://.+', 'Must start with http:// or https://']
-        hint: 'Link to the original article or press release, if any.'
+        hint: 'Optional. Link to the original article or press release.'
 
       - label: 'Pin to top'
         name: 'pinned'
         widget: 'boolean'
         required: false
         default: false
-        hint: 'Turn on to keep this item at the top of the news list.'
+        hint: 'Keeps this item at the top of the news list.'
+
+      - label: 'Hide from the site'
+        name: 'hidden'
+        widget: 'boolean'
+        required: false
+        default: false
+        hint: 'Removes it from the news list without deleting it.'
 
       - label: 'Article text'
         name: 'body'
         widget: 'markdown'
-        hint: 'Write the news story here. Blank lines separate paragraphs.'
+        required: false
+        hint: 'The news story. Blank lines separate paragraphs.'
+
+      # Set when the item was imported from the old site. Editing an entry would
+      # drop it — and with it the page URL — if it were not declared here.
+      - label: 'Page address (advanced)'
+        name: 'slug'
+        widget: 'hidden'
+        required: false
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # People — lab members and alumni.
+  # ───────────────────────────────────────────────────────────────────────────
+  - name: people
+    label: 'People'
+    label_singular: 'Person'
+    description: 'Lab members and alumni shown on the People page.'
+    folder: src/content/people
+    create: true
+    slug: '{{name}}'
+    extension: md
+    format: frontmatter
+    sortable_fields: ['importance', 'name']
+    media_folder: '../../../public/assets/img/people'
+    public_folder: '/assets/img/people'
+    fields:
+      - label: 'Full name'
+        name: 'name'
+        widget: 'string'
+
+      - label: 'Role'
+        name: 'role'
+        widget: 'string'
+        hint: "For example: PhD Student, Master's Student, Postdoctoral Researcher."
+
+      - label: 'Department or major'
+        name: 'major'
+        widget: 'string'
+        required: false
+        hint: 'Optional. For example: Mechanical Engineering.'
+
+      - label: 'Photo'
+        name: 'photo'
+        widget: 'image'
+        required: false
+        choose_url: false
+        media_library:
+          config:
+            max_file_size: 5242880 # 5 MB
+        hint: 'Optional. A square headshot looks best.'
+
+      - label: 'Current or alumni'
+        name: 'group'
+        widget: 'select'
+        default: 'current'
+        options:
+          - { label: 'Current member', value: 'current' }
+          - { label: 'Alumni', value: 'alumni' }
+        hint: 'Move someone here when they graduate or leave.'
+
+      - label: 'Student level'
+        name: 'tier'
+        widget: 'select'
+        required: false
+        default: 'grad'
+        options:
+          - { label: 'Graduate', value: 'grad' }
+          - { label: 'Undergraduate', value: 'undergrad' }
+        hint: 'Ignored for alumni.'
+
+      - label: 'Short description'
+        name: 'description'
+        widget: 'text'
+        required: false
+        hint: 'Optional. One or two sentences about their work.'
+
+      - label: 'Research interests'
+        name: 'interests'
+        widget: 'list'
+        required: false
+        field: { label: 'Interest', name: 'interest', widget: 'string' }
+        hint: 'Optional. Shown as small chips on their profile.'
+
+      - label: 'Research areas they work on'
+        name: 'projects'
+        widget: 'select'
+        required: false
+        multiple: true
+        options:
+          - { label: 'AR / VR / MR', value: 'ar-vr-mr' }
+          - { label: 'AI & Computer Vision', value: 'ai-computer-vision' }
+          - { label: 'Human-Shape Interaction', value: 'human-shape-interaction' }
+          - { label: 'Geometric Deep Learning', value: 'geometric-deep-learning' }
+          - { label: 'Smart Product Design', value: 'smart-product-design' }
+          - { label: 'Design Learning', value: 'design-learning' }
+        hint: 'Optional. Links their profile to those research areas.'
+
+      - label: 'Email'
+        name: 'email'
+        widget: 'string'
+        required: false
+        pattern: ['^[^@\s]+@[^@\s]+\.[^@\s]+$', 'Must look like name@example.com']
+        hint: 'Optional. Shown publicly on their profile page.'
+
+      - label: 'Personal website'
+        name: 'website'
+        widget: 'string'
+        required: false
+        pattern: ['^https?://.+', 'Must start with http:// or https://']
+
+      - label: 'LinkedIn'
+        name: 'linkedin'
+        widget: 'string'
+        required: false
+        pattern: ['^https?://.+', 'Must start with http:// or https://']
+        hint: 'Optional. The full address of their LinkedIn page.'
+
+      - label: 'GitHub username'
+        name: 'github'
+        widget: 'string'
+        required: false
+        hint: 'Optional. Just the username, not the full address.'
+
+      - label: 'Google Scholar ID'
+        name: 'scholar'
+        widget: 'string'
+        required: false
+        hint: "Optional. The code after `user=` in their Scholar address."
+
+      - label: 'ORCID'
+        name: 'orcid'
+        widget: 'string'
+        required: false
+
+      - label: 'Sort order'
+        name: 'importance'
+        widget: 'number'
+        required: false
+        default: 999
+        value_type: 'int'
+        hint: 'Lower numbers appear first on the People page.'
+
+      # Declared so that editing a person cannot silently erase them.
+      - label: 'Other spellings of their name (advanced)'
+        name: 'aliases'
+        widget: 'hidden'
+        required: false
+
+      - label: 'Skip profile page (advanced)'
+        name: 'noPage'
+        widget: 'hidden'
+        required: false
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # Research areas — the six cards on the Research page.
+  # ───────────────────────────────────────────────────────────────────────────
+  - name: projects
+    label: 'Research areas'
+    label_singular: 'Research area'
+    description: 'The research areas shown on the Research page.'
+    folder: src/content/projects
+    create: true
+    slug: '{{title}}'
+    extension: md
+    format: frontmatter
+    sortable_fields: ['importance', 'title']
+    media_folder: '../../../public/assets/img'
+    public_folder: '/assets/img'
+    fields:
+      - label: 'Title'
+        name: 'title'
+        widget: 'string'
+
+      - label: 'Short description'
+        name: 'description'
+        widget: 'text'
+        required: false
+        hint: 'One or two sentences shown on the card.'
+
+      - label: 'Card image'
+        name: 'img'
+        widget: 'image'
+        required: false
+        choose_url: false
+        hint: 'Optional.'
+
+      - label: 'Image description'
+        name: 'img_alt'
+        widget: 'string'
+        required: false
+        hint: 'Optional. Describes the image for blind readers.'
+
+      - label: 'Badge on the card'
+        name: 'category'
+        widget: 'string'
+        required: false
+        hint: "Optional. Small label on the card, e.g. 'research area'."
+
+      - label: 'Sort order'
+        name: 'importance'
+        widget: 'number'
+        required: false
+        default: 999
+        value_type: 'int'
+        hint: 'Lower numbers appear first.'
+
+      - label: 'Full description'
+        name: 'body'
+        widget: 'markdown'
+        required: false
+        hint: 'The longer text shown on the research area page.'
+
+      # Developer-only fields, kept so saving cannot drop them.
+      - { label: 'External link', name: 'url', widget: 'hidden', required: false }
+      - { label: 'GitHub repo', name: 'github', widget: 'hidden', required: false }
+      - { label: 'GitHub stars', name: 'github_stars', widget: 'hidden', required: false }
+      - { label: 'Redirect', name: 'redirect', widget: 'hidden', required: false }
+      - {
+          label: 'Related publications',
+          name: 'related_publications',
+          widget: 'hidden',
+          required: false,
+        }
+      - { label: 'Comments', name: 'giscus_comments', widget: 'hidden', required: false }
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # Teaching — courses.
+  # ───────────────────────────────────────────────────────────────────────────
+  - name: teaching
+    label: 'Courses'
+    label_singular: 'Course'
+    description: 'Courses shown on the Teaching page.'
+    folder: src/content/teaching
+    create: true
+    slug: '{{code}}-{{title}}'
+    extension: md
+    format: frontmatter
+    sortable_fields: ['importance', 'title']
+    fields:
+      - label: 'Course title'
+        name: 'title'
+        widget: 'string'
+
+      - label: 'Course code'
+        name: 'code'
+        widget: 'string'
+        required: false
+        hint: 'Optional. For example: ME 444.'
+
+      - label: 'Currently taught or past'
+        name: 'category'
+        widget: 'select'
+        default: 'current'
+        options:
+          - { label: 'Currently taught', value: 'current' }
+          - { label: 'Past course', value: 'past' }
+
+      - label: 'Term'
+        name: 'term'
+        widget: 'string'
+        required: false
+        hint: 'Optional. For example: Fall 2025.'
+
+      - label: 'Institution'
+        name: 'institution'
+        widget: 'string'
+        required: false
+
+      - label: 'Course link'
+        name: 'url'
+        widget: 'string'
+        required: false
+        pattern: ['^https?://.+', 'Must start with http:// or https://']
+        hint: 'Optional. Link to the syllabus or course page.'
+
+      - label: 'Short description'
+        name: 'description'
+        widget: 'text'
+        required: false
+
+      - label: 'Sort order'
+        name: 'importance'
+        widget: 'number'
+        required: false
+        default: 999
+        value_type: 'int'
+        hint: 'Lower numbers appear first.'
+
+      - label: 'Full description'
+        name: 'body'
+        widget: 'markdown'
+        required: false
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # Single pages that are not lists.
+  # ───────────────────────────────────────────────────────────────────────────
+  - name: pages
+    label: 'Page text'
+    description: 'Wording on individual pages.'
+    files:
+      - name: about
+        label: 'Home page — lab description'
+        file: src/data/about.mdx
+        description: 'The paragraphs introducing the lab on the home page.'
+        format: frontmatter
+        fields:
+          - label: 'Text'
+            name: 'body'
+            widget: 'markdown'
+            hint: 'Links are written as [visible words](/address/).'
